@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VEO Control – CD Toledo</title>
+<meta name="theme-color" content="#0a6b35">
+<meta name="description" content="Registro y control de las cámaras VEO del CD Toledo">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="VEO Control">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: club staff tool, fast, one-handed, matchday-clear.
+   IDEA: the kit-room clipboard — a sign-out sheet for the club's cameras.
+   PICTURE: the three camera cards (where each camera is right now) lead every screen.
+   COLOUR and TYPE: club green field, white panels, one amber accent for alerts; Barlow Condensed numbers/titles, Barlow body.
+   LAYOUT: green header, content column ≤ 960px, fixed bottom tab bar, forms in one calm column. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f5f2,#0f1512);--panel:light-dark(#ffffff,#18211c);--ink:light-dark(#14201a,#e8efe9);--mute:light-dark(#5d6b63,#9aaba1);
+--line:light-dark(#dfe5e0,#2a3630);--green:#0a6b35;--green2:light-dark(#e3f1e8,#173826);--amber:#d97a06;--amber2:light-dark(#fff1dc,#3a2a12);--red:#c62f2f;--red2:light-dark(#fde6e6,#3d1b1b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h2{font-size:26px;margin:22px 0 10px}h3{font-size:20px;margin:0 0 6px}
+.top{background:var(--green);color:#fff;padding:calc(14px + env(safe-area-inset-top)) max(4vw,16px) 16px;display:flex;align-items:center;gap:12px;justify-content:space-between}
+.top h1{font-size:30px}.top small{display:block;opacity:.85;font-size:14px}
+.inst{background:#fff;color:var(--green);border-color:#fff}.inst[hidden]{display:none}
+.chip{border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.12);color:#fff;border-radius:999px;padding:8px 14px;font:600 14px Barlow,system-ui,sans-serif;min-height:40px;cursor:pointer;max-width:48vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{max-width:960px;margin:0 auto;padding:6px max(4vw,14px) 30px}
+.banner{max-width:960px;margin:10px auto 0;padding:10px 14px;border-radius:10px;background:var(--amber2);color:var(--ink);font-size:15px}
+.banner:empty{display:none}
+.tabs{position:fixed;inset:auto 0 0 0;background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 2px 8px;color:var(--mute);text-decoration:none;font-size:12.5px;font-weight:600;min-height:60px}
+.tabs a svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabs a.on{color:var(--green)}
+:root[data-theme=dark] .tabs a.on{color:#4fc27d}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .tabs a.on{color:#4fc27d}}
+.cams{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;margin-top:16px}
+.cam{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;border-top:6px solid var(--c)}
+.cam .num{font-size:30px}.cam .ser{color:var(--mute);font-size:13px}
+.state{display:inline-block;margin-top:8px;padding:4px 10px;border-radius:999px;font-weight:600;font-size:14px;background:var(--green2);color:var(--ink)}
+.state.out{background:var(--amber2)}.state.late{background:var(--red2);color:var(--red)}.state.mant{background:var(--line)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.alert{border-left:5px solid var(--amber);background:var(--amber2);padding:10px 14px;border-radius:8px;margin:8px 0;font-size:15px}
+.alert.red{border-color:var(--red);background:var(--red2)}
+.list{display:grid;gap:8px}
+.item{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:10px;align-items:center}
+.item .when{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-weight:700;font-size:19px;line-height:1.1}.item .when small{display:block;font-family:Barlow,system-ui,sans-serif;font-weight:500;color:var(--mute);font-size:13px}
+.item .what b{display:block}.item .meta{color:var(--mute);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.item .act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);vertical-align:middle;margin-right:4px}
+.tag{display:inline-block;padding:1px 8px;border-radius:6px;font-size:13px;font-weight:600;background:var(--line);white-space:nowrap}
+.tag.L{background:var(--green2)}.tag.V{background:var(--amber2)}
+@media(max-width:560px){.item{grid-template-columns:62px minmax(0,1fr)}.item .act{grid-column:1/-1;justify-content:flex-start}}
+form.f{display:grid;gap:14px;max-width:620px}
+label{display:grid;gap:5px;font-weight:600;font-size:15px}
+.ast{color:var(--red)}
+input,select,textarea{font:16px Barlow,system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px;width:100%}
+textarea{min-height:90px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid #4fc27d;outline-offset:1px}
+input[type=checkbox]{width:22px;min-height:22px;height:22px;accent-color:var(--green)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.seg{display:flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
+.seg button{flex:1;border:0;background:none;padding:12px 8px;font:600 16px Barlow,system-ui,sans-serif;color:var(--ink);min-height:48px;cursor:pointer}
+.seg button+button{border-left:1.5px solid var(--line)}
+.seg button.on{background:var(--green);color:#fff}
+.btn{border:0;border-radius:12px;padding:12px 18px;font:600 16px Barlow,system-ui,sans-serif;min-height:48px;cursor:pointer;background:var(--green);color:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn.sm{min-height:38px;padding:6px 12px;font-size:14px;border-radius:9px}
+.btn.warn{background:var(--red)}
+.btn.big{width:100%;font-size:19px;min-height:56px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;margin:10px 0}
+.filters select,.filters input{min-height:42px;padding:8px 10px}
+.warnbox:empty{display:none}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 2.5em;gap:8px;align-items:center;font-size:14px}
+.bar i{display:block;height:14px;border-radius:4px;background:var(--c,var(--green))}
+.bar span:last-child{text-align:right;font-weight:600}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.kpi .num{font-size:34px}.kpi small{color:var(--mute);font-size:14px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .h{font-size:13px;color:var(--mute);text-align:center;font-weight:600}
+.cal button{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:74px;padding:4px;text-align:left;font:15px Barlow,system-ui,sans-serif;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.cal button.o{opacity:.4}.cal button.t{border:2px solid var(--green)}.cal button.s{background:var(--green2)}
+.cal button em{font-style:normal;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:4px solid var(--c);padding-left:3px}
+@media(max-width:560px){.cal button{min-height:52px}.cal button em{font-size:0;border-left-width:0;width:9px;height:9px;border-radius:50%;background:var(--c);padding:0;display:inline-block}.cal button .ds{display:flex;flex-wrap:wrap;gap:2px}}
+.stabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;margin-top:12px}
+.stabs button{flex:none;border:1.5px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:8px 14px;font:600 15px Barlow,system-ui,sans-serif;min-height:42px;cursor:pointer}
+.stabs button.on{background:var(--green);color:#fff;border-color:var(--green)}
+.ed{display:grid;gap:8px}
+.edr{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;align-items:end}
+.edr label{font-size:13px;font-weight:500;color:var(--mute)}
+.edr input,.edr select{min-height:42px;padding:8px 10px}
+.savebar{position:sticky;bottom:calc(70px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:14px;z-index:4}
+.savebar[hidden]{display:none}
+.muted{color:var(--mute)}.small{font-size:14px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:10;padding:0}
+.modal[hidden]{display:none}
+.sheet{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.modal{align-items:center}.sheet{border-radius:18px}}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+.empty{padding:20px;text-align:center;color:var(--mute);border:1.5px dashed var(--line);border-radius:12px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1>VEO Control</h1><small id="season">CD Toledo · cámaras de grabación</small></div>
+  <div class="row" style="gap:8px;flex-wrap:nowrap"><button class="chip inst" id="install" type="button" hidden>Instalar app</button><button class="chip" id="who" type="button">Perfil</button></div>
+</header>
+<div class="banner" id="banner">Conectando con la base de datos del club…</div>
+<main id="view"></main>
+<nav class="tabs" id="tabs">
+  <a href="#inicio" data-v="inicio"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Inicio</a>
+  <a href="#registrar" data-v="registrar"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="14" height="11" rx="2"/><path d="M16 11l6-3v9l-6-3"/><circle cx="9" cy="12.5" r="2.5"/></svg>Registrar</a>
+  <a href="#prestamos" data-v="prestamos"><svg viewBox="0 0 24 24"><path d="M4 7h16v13H4z"/><path d="M9 7V4h6v3M4 12h16"/></svg>Préstamos</a>
+  <a href="#calendario" data-v="calendario"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendario</a>
+  <a href="#ajustes" data-v="ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Ajustes</a>
+</nav>
+<div class="modal" id="modal" hidden><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+{
+const $=s=>document.querySelector(s), V=$('#view');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pISO=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const addD=(s,n)=>{const d=pISO(s);d.setDate(d.getDate()+n);return iso(d)};
+const today=()=>iso(new Date());
+const fD=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'';
+const fDT=s=>s?fD(s.slice(0,10))+' '+s.slice(11,16):'';
+const nowLocal=()=>{const d=new Date();return iso(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())};
+const mins=t=>{const[h,m]=(t||'0:0').split(':').map(Number);return h*60+m};
+const DOW=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const STATUS=['Programado','Grabado','Subido a VEO','Incidencia'];
+const COND=['OK','Batería baja','Daño','Falta accesorio'];
+const uidN=()=>'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+const EMPTY={season:'',settings:{overlapMin:150,loanMaxH:24,slotStart:'08:00',slotEnd:'21:00',slotStep:15,noRecWeeks:3},cameras:[],categories:[],teams:[],coaches:[],rivals:[],fields:[],competitions:[]};
+const S={config:null,recs:[],loans:[],got:0};
+let db=null,user=null,isAdmin=true,uid=null,canWrite=true;
+let editId=null,side='L',calMode='month',calRef=today(),calSel=today(),setTab='camaras',D=null,dirty=false;
+const cal={team:'',cat:'',cam:'',side:''},hist={q:'',team:'',status:''};
+
+const cfg=()=>S.config||EMPTY;
+const st=()=>Object.assign({},EMPTY.settings,cfg().settings||{});
+const cam=id=>cfg().cameras.find(c=>c.id===id);
+const team=id=>cfg().teams.find(t=>t.id===id);
+const coach=id=>cfg().coaches.find(c=>c.id===id);
+const camName=id=>cam(id)?.name||'Sin cámara';
+const camCol=id=>cam(id)?.color||'#888';
+const teamName=id=>team(id)?.name||'(equipo borrado)';
+const coachName=id=>{const c=coach(id);return c?(c.name+' '+(c.surname||'')).trim():'—'};
+const perfil=()=>store.get('veo-perfil')||'';
+const myTeam=()=>isAdmin?null:(coach(perfil())?.team||'__none');
+const vis=r=>!r.deleted&&(!myTeam()||r.team===myTeam());
+const recs=()=>S.recs.filter(vis);
+const loans=()=>S.loans.filter(vis);
+const byDT=(a,b)=>(a.date+a.time).localeCompare(b.date+b.time);
+const rivals=()=>{const m=new Map();[...cfg().rivals,...S.recs.map(r=>r.rival)].forEach(x=>{if(x&&!m.has(norm(x)))m.set(norm(x),x)});return[...m.values()].sort((a,b)=>a.localeCompare(b,'es'))};
+const openLoan=camId=>S.loans.find(l=>!l.deleted&&l.camera===camId&&!l.inAt);
+const lateH=l=>(Date.now()-new Date(l.outAt).getTime())/36e5;
+
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
+function modal(html){$('#sheet').innerHTML=html;$('#modal').hidden=false;const f=$('#sheet input,#sheet select,#sheet button');f&&f.focus()}
+function close(){$('#modal').hidden=true;$('#sheet').innerHTML=''}
+function ask(text,okLabel,fn){modal(`<h3>${esc(text)}</h3><div class="row" style="margin-top:16px"><button class="btn warn" id="ok">${esc(okLabel)}</button><button class="btn ghost" data-close>Cancelar</button></div>`);$('#ok').onclick=async()=>{close();await fn()}}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.closest('[data-close]'))close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)close()});
+async function w(fn,msg){if(!db){toast('Sin conexión con la base de datos');return false}try{await fn();msg&&toast(msg);return true}catch(e){toast('No se pudo guardar: '+(e?.code==='invalid_argument'?'no tienes permiso de escritura':e?.message||e));return false}}
+
+function slots(){const s=st(),o=[];for(let m=mins(s.slotStart);m<=mins(s.slotEnd);m+=Math.max(5,+s.slotStep||15))o.push(pad(Math.floor(m/60))+':'+pad(m%60));return o}
+function teamOpts(sel,{all=false,blank=''}={}){
+  const mt=myTeam();let ts=cfg().teams.filter(t=>all||!mt||t.id===mt);
+  const cats=[...cfg().categories];ts.forEach(t=>{if(!cats.includes(t.category))cats.push(t.category)});
+  let h=blank?`<option value="">${esc(blank)}</option>`:'';
+  cats.forEach(c=>{const g=ts.filter(t=>t.category===c);if(g.length)h+=`<optgroup label="${esc(c||'Otros')}">`+g.map(t=>`<option value="${esc(t.id)}"${t.id===sel?' selected':''}>${esc(t.name)}</option>`).join('')+'</optgroup>'});
+  return h}
+const camOpts=(sel,blank)=>(blank?`<option value="">${esc(blank)}</option>`:'')+cfg().cameras.map(c=>`<option value="${esc(c.id)}"${c.id===sel?' selected':''}>${esc(c.name)}${c.serial?' · Nº '+esc(c.serial):''}</option>`).join('');
+const listOpts=(arr,sel,blank)=>(blank!=null?`<option value="">${esc(blank)}</option>`:'')+arr.map(x=>`<option${x===sel?' selected':''}>${esc(x)}</option>`).join('');
+const coachOpts=(sel,blank)=>(blank?`<option value="">${esc(blank)}</option>`:'')+[...cfg().coaches].sort((a,b)=>coachName(a.id).localeCompare(coachName(b.id),'es')).map(c=>`<option value="${esc(c.id)}"${c.id===sel?' selected':''}>${esc(coachName(c.id))}${c.team?' · '+esc(teamName(c.team)):''}</option>`).join('');
+
+function warnings(r,selfId){
+  const o=[],s=st();
+  if(r.camera&&r.date){S.recs.filter(x=>!x.deleted&&x.id!==selfId&&x.camera===r.camera&&x.date===r.date&&Math.abs(mins(x.time)-mins(r.time))<s.overlapMin).forEach(x=>o.push(`${camName(r.camera)} ya está asignada ese día a ${teamName(x.team)} vs ${x.rival} a las ${x.time}.`))}
+  const t=team(r.team);if(t&&r.camera&&t.camera&&t.camera!==r.camera)o.push(`${t.name} tiene asignada la ${camName(t.camera)}; vas a usar la ${camName(r.camera)}.`);
+  if(t&&r.camera&&!t.camera)o.push(`${t.name} no tiene cámara asignada en la configuración.`);
+  if(cam(r.camera)?.status==='mantenimiento')o.push(`${camName(r.camera)} está marcada en mantenimiento.`);
+  return o}
+
+function camCards(){
+  if(!cfg().cameras.length)return`<div class="empty">Aún no hay cámaras configuradas. Añádelas en Ajustes.</div>`;
+  return`<div class="cams">`+cfg().cameras.map(c=>{const l=openLoan(c.id);let s,cl;
+    if(c.status==='mantenimiento'){s='En mantenimiento';cl='mant'}
+    else if(l){const late=lateH(l)>st().loanMaxH;s=`${late?'Sin devolver · ':'Prestada a '}${coachName(l.coach)} desde ${fDT(l.outAt)}`;cl=late?'late':'out'}
+    else{s='Disponible';cl=''}
+    const n=S.recs.filter(r=>!r.deleted&&r.camera===c.id&&r.date<=today()).length;
+    return`<div class="cam" style="--c:${esc(c.color)}"><div class="row" style="justify-content:space-between"><span class="num">${esc(c.name)}</span><span class="muted small">${n} grabaciones</span></div><div class="ser">${esc(c.model||'')} ${c.serial?'· Nº '+esc(c.serial):''}</div><span class="state ${cl}">${esc(s)}</span></div>`}).join('')+`</div>`}
+
+function recItem(r,acts=true){
+  const ws=warnings(r,r.id).length;
+  return`<div class="item"><div class="when">${esc(fD(r.date).slice(0,5))}<small>${esc(r.time||'')} · ${esc(DOW[(pISO(r.date).getDay()+6)%7])}</small></div>
+  <div class="what"><b>${esc(teamName(r.team))} <span class="muted">vs</span> ${esc(r.rival)}</b><div class="meta"><span><i class="dot" style="--c:${esc(camCol(r.camera))}"></i>${esc(camName(r.camera))}</span><span class="tag ${r.side}">${r.side==='L'?'Local':'Visitante'}</span><span>${esc(r.status||'')}</span>${r.field?`<span>${esc(r.field)}</span>`:''}${ws?`<span style="color:var(--amber)">⚠ ${ws} aviso${ws>1?'s':''}</span>`:''}${/^https:\/\//.test(r.url||'')?`<a href="${esc(r.url)}" target="_blank" rel="noopener">Vídeo</a>`:''}</div>${r.notes?`<div class="small muted">${esc(r.notes)}</div>`:''}</div>
+  ${acts?`<div class="act"><button class="btn ghost sm" data-edit="${esc(r.id)}">Editar</button><button class="btn ghost sm" data-del-rec="${esc(r.id)}">Borrar</button></div>`:''}</div>`}
+
+/* ---------- INICIO ---------- */
+function vInicio(){
+  const t=today(),R=recs(),up=R.filter(r=>r.date>=t&&r.date<=addD(t,7)).sort(byDT);
+  const al=[];
+  S.loans.filter(l=>!l.deleted&&!l.inAt&&lateH(l)>st().loanMaxH).forEach(l=>al.push(`<div class="alert red"><b>${esc(camName(l.camera))}</b> lleva ${Math.round(lateH(l))} h sin devolverse (la recogió ${esc(coachName(l.coach))} el ${esc(fDT(l.outAt))}).</div>`));
+  up.forEach(r=>warnings(r,r.id).filter(x=>x.includes('ya está asignada')).forEach(x=>al.push(`<div class="alert"><b>${esc(fD(r.date))} ${esc(r.time)} · ${esc(teamName(r.team))}:</b> ${esc(x)}</div>`)));
+  V.innerHTML=camCards()+
+  `<div style="margin-top:16px"><a class="btn big" href="#registrar" style="display:flex;align-items:center;justify-content:center;text-decoration:none">+ Nueva grabación</a></div>`+
+  (al.length?`<h2>Avisos</h2>`+al.join(''):'')+
+  `<h2>Próximos 7 días</h2>`+(up.length?`<div class="list">${up.map(r=>recItem(r)).join('')}</div>`:`<div class="empty">No hay partidos programados esta semana.</div>`)+
+  stats(R)}
+
+function bars(rows,max){return`<div class="bars">${rows.map(([l,n,c])=>`<div class="bar"><span>${esc(l)}</span><span><i style="width:${max?Math.max(2,n/max*100):0}%;${c?'--c:'+esc(c):''}"></i></span><span>${n}</span></div>`).join('')}</div>`}
+function stats(R){
+  const t=today(),done=R.filter(r=>r.date<=t);if(!done.length)return`<h2>Estadísticas</h2><div class="empty">Las estadísticas aparecerán cuando haya grabaciones.</div>`;
+  const L=done.filter(r=>r.side==='L').length,pct=Math.round(L/done.length*100);
+  const byT={};done.forEach(r=>byT[r.team]=(byT[r.team]||0)+1);
+  const tRows=Object.entries(byT).map(([k,n])=>[teamName(k),n,camCol(team(k)?.camera)]).sort((a,b)=>b[1]-a[1]);
+  const cRows=cfg().cameras.map(c=>[c.name,done.filter(r=>r.camera===c.id).length,c.color]);
+  const byM={};done.forEach(r=>{const k=r.date.slice(0,7);byM[k]=(byM[k]||0)+1});
+  const mRows=Object.keys(byM).sort().map(k=>[MES[+k.slice(5)-1]+' '+k.slice(2,4),byM[k]]);
+  const N=+st().noRecWeeks||3,lim=addD(t,-7*N),mt=myTeam();
+  const idle=cfg().teams.filter(x=>!mt||x.id===mt).filter(x=>!done.some(r=>r.team===x.id&&r.date>=lim));
+  const sat=pISO(t);sat.setDate(sat.getDate()-((sat.getDay()+1)%7));const wk=[];
+  for(let i=5;i>=0;i--){const s=new Date(sat);s.setDate(s.getDate()-7*i);const a=iso(s),b=addD(a,1);wk.push([a,cfg().cameras.map(c=>R.filter(r=>r.camera===c.id&&(r.date===a||r.date===b)).length)])}
+  return`<h2>Estadísticas</h2><div class="kpis"><div class="kpi"><div class="num">${done.length}</div><small>partidos grabados</small></div><div class="kpi"><div class="num">${pct}%</div><small>como local (${L})</small></div><div class="kpi"><div class="num">${100-pct}%</div><small>como visitante (${done.length-L})</small></div><div class="kpi"><div class="num">${idle.length}</div><small>equipos sin grabar en ${N} semanas</small></div></div>
+  <div class="grid2" style="margin-top:12px"><div class="panel"><h3>Por equipo</h3>${bars(tRows,tRows[0]?.[1])}</div>
+  <div class="panel"><h3>Por cámara</h3>${bars(cRows,Math.max(...cRows.map(r=>r[1]),1))}<h3 style="margin-top:16px">Por mes</h3>${bars(mRows,Math.max(...mRows.map(r=>r[1]),1))}</div>
+  <div class="panel"><h3>Ocupación por fin de semana</h3><div class="small muted" style="margin-bottom:8px">Partidos sábado + domingo por cámara</div>${wk.map(([a,ns])=>`<div class="bar"><span>${esc(fD(a).slice(0,5))}–${esc(fD(addD(a,1)).slice(0,5))}</span><span class="row" style="gap:4px">${ns.map((n,i)=>`<span class="tag" style="border-left:4px solid ${esc(cfg().cameras[i].color)}">${n}</span>`).join('')}</span><span>${ns.reduce((x,y)=>x+y,0)}</span></div>`).join('')}</div>
+  <div class="panel"><h3>Sin grabar en ${N} semanas</h3>${idle.length?`<div class="row" style="gap:6px">${idle.map(x=>`<span class="tag">${esc(x.name)}</span>`).join('')}</div>`:'<div class="muted">Todos los equipos tienen grabaciones recientes.</div>'}<div class="small muted" style="margin-top:8px">Cambia el número de semanas en Ajustes › Parámetros.</div></div></div>`}
+
+/* ---------- REGISTRAR ---------- */
+function vRegistrar(){
+  const r=editId?S.recs.find(x=>x.id===editId):null;
+  const mt=myTeam();const tm=r?.team||(mt&&mt!=='__none'?mt:'');side=r?.side||side||'L';
+  V.innerHTML=`<h2>${r?'Editar grabación':'Nueva grabación'}</h2>
+  <form class="f" id="rf" autocomplete="off">
+  <div class="two"><label><span>Fecha<span class="ast"> *</span></span><input type="date" id="f-date" required value="${esc(r?.date||today())}"></label>
+  <label><span>Hora<span class="ast"> *</span></span><select id="f-time">${listOpts(slots(),r?.time||'10:00')}</select></label></div>
+  <label><span>Equipo grabado<span class="ast"> *</span></span><select id="f-team" required>${teamOpts(tm,{blank:'Elige equipo…'})}</select></label>
+  <label><span>Rival<span class="ast"> *</span></span><input id="f-rival" list="rv" required placeholder="Escribe o elige un rival" value="${esc(r?.rival||'')}"><datalist id="rv">${rivals().map(x=>`<option value="${esc(x)}">`).join('')}</datalist><span class="small muted" id="f-new" style="font-weight:400"></span></label>
+  <label><span>Cámara<span class="ast"> *</span></span><select id="f-cam" required>${camOpts(r?.camera||team(tm)?.camera||'','Elige cámara…')}</select></label>
+  <div><div style="font-weight:600;font-size:15px;margin-bottom:5px">Condición</div><div class="seg" id="f-side"><button type="button" data-s="L" class="${side==='L'?'on':''}">Local</button><button type="button" data-s="V" class="${side==='V'?'on':''}">Visitante</button></div></div>
+  <div class="two"><label>Campo<select id="f-field">${listOpts(cfg().fields,r?.field||'','—')}</select></label>
+  <label>Competición / jornada<select id="f-comp">${listOpts(cfg().competitions,r?.competition||'','—')}</select></label></div>
+  <label>Estado<select id="f-status">${listOpts(STATUS,r?.status||(!r&&false?'':'Programado'))}</select></label>
+  <label>Enlace al vídeo en VEO<input type="url" id="f-url" placeholder="https://app.veo.co/…" value="${esc(r?.url||'')}"></label>
+  <label>Observaciones<textarea id="f-notes">${esc(r?.notes||'')}</textarea></label>
+  <div class="warnbox" id="f-warn"></div>
+  <div class="row"><button class="btn big" type="submit" style="flex:1">${r?'Guardar cambios':'Guardar grabación'}</button>${r?'<button class="btn ghost" type="button" id="f-cancel">Cancelar</button>':''}</div>
+  </form>
+  <h2>Historial</h2>
+  <div class="filters"><input id="h-q" placeholder="Buscar rival, nota…" value="${esc(hist.q)}"><select id="h-team">${teamOpts(hist.team,{blank:'Todos los equipos'})}</select><select id="h-status">${listOpts(STATUS,hist.status,'Todos los estados')}</select><button class="btn ghost sm" type="button" data-export="recs">Exportar CSV</button></div>
+  <div id="hist"></div>`;
+  if(!r&&!tm){}
+  formCheck();renderHist()}
+function formVal(){return{date:$('#f-date').value,time:$('#f-time').value,team:$('#f-team').value,rival:$('#f-rival').value.trim(),camera:$('#f-cam').value,side,field:$('#f-field').value,competition:$('#f-comp').value,status:$('#f-status').value,url:$('#f-url').value.trim(),notes:$('#f-notes').value.trim()}}
+function formCheck(){if(!$('#rf'))return;const v=formVal();$('#f-warn').innerHTML=warnings(v,editId).map(x=>`<div class="alert">${esc(x)}</div>`).join('');
+  $('#f-new').textContent=v.rival&&!rivals().some(x=>norm(x)===norm(v.rival))?'Rival nuevo: se guardará en la lista para la próxima vez.':''}
+function renderHist(){const h=$('#hist');if(!h)return;const q=norm(hist.q);
+  const R=recs().filter(r=>(!hist.team||r.team===hist.team)&&(!hist.status||r.status===hist.status)&&(!q||norm([r.rival,r.notes,teamName(r.team),r.field,fD(r.date)].join(' ')).includes(q))).sort((a,b)=>byDT(b,a));
+  h.innerHTML=R.length?`<div class="small muted" style="margin-bottom:6px">${R.length} registro${R.length>1?'s':''}</div><div class="list">${R.slice(0,200).map(r=>recItem(r)).join('')}</div>`:`<div class="empty">No hay grabaciones con estos filtros.</div>`}
+async function saveRec(e){e.preventDefault();const v=formVal();
+  if(!v.team||!v.camera||!v.rival||!v.date){toast('Faltan campos obligatorios');return}
+  if(v.url&&!/^https:\/\//.test(v.url)){toast('El enlace debe empezar por https://');return}
+  const exist=rivals().find(x=>norm(x)===norm(v.rival));if(exist)v.rival=exist;
+  v.updatedAt=new Date().toISOString();v.updatedBy=uid;
+  let ok;
+  if(editId)ok=await w(()=>db.doc('recordings/'+editId).update(v),'Cambios guardados');
+  else{v.createdAt=v.updatedAt;v.createdBy=uid;v.deleted=false;ok=await w(()=>db.collection('recordings').add(v),'Grabación registrada')}
+  if(ok&&!exist&&isAdmin&&S.config){await w(()=>db.doc('config/main').update({rivals:[...cfg().rivals,v.rival].sort((a,b)=>a.localeCompare(b,'es'))}))}
+  if(ok){editId=null;vRegistrar();scrollTo(0,0)}}
+
+/* ---------- PRÉSTAMOS ---------- */
+function vPrestamos(){
+  const L=loans().sort((a,b)=>b.outAt.localeCompare(a.outAt)),open=L.filter(l=>!l.inAt),closed=L.filter(l=>l.inAt);
+  const li=l=>{const late=!l.inAt&&lateH(l)>st().loanMaxH;return`<div class="item"><div class="when">${esc(fD(l.outAt).slice(0,5))}<small>${esc(l.outAt.slice(11,16))}</small></div><div class="what"><b><i class="dot" style="--c:${esc(camCol(l.camera))}"></i>${esc(camName(l.camera))} · ${esc(teamName(l.team))}</b>
+  <div class="meta"><span>Recoge: ${esc(coachName(l.coach))}</span>${l.rec?`<span>Partido: ${esc((()=>{const r=S.recs.find(x=>x.id===l.rec);return r?fD(r.date).slice(0,5)+' vs '+r.rival:'—'})())}</span>`:''}${l.inAt?`<span>Devuelta ${esc(fDT(l.inAt))} por ${esc(coachName(l.inCoach))}</span><span class="tag ${l.cond==='OK'?'L':'V'}">${esc(l.cond)}</span>`:`<span class="tag ${late?'V':''}" style="${late?'color:var(--red)':''}">${late?'Sin devolver '+Math.round(lateH(l))+' h':'Fuera'}</span>`}</div>${l.notes||l.inNotes?`<div class="small muted">${esc([l.notes,l.inNotes].filter(Boolean).join(' · '))}</div>`:''}</div>
+  <div class="act">${l.inAt?'':`<button class="btn sm" data-ret="${esc(l.id)}">Devolver</button>`}<button class="btn ghost sm" data-del-loan="${esc(l.id)}">Borrar</button></div></div>`};
+  V.innerHTML=camCards()+`<div style="margin-top:16px"><button class="btn big" id="newloan">Registrar recogida</button></div>
+  <h2>Fuera ahora</h2>${open.length?`<div class="list">${open.map(li).join('')}</div>`:'<div class="empty">Todas las cámaras están en el club.</div>'}
+  <h2>Historial de préstamos</h2><div class="row" style="margin-bottom:8px"><button class="btn ghost sm" data-export="loans">Exportar CSV</button></div>${closed.length?`<div class="list">${closed.slice(0,100).map(li).join('')}</div>`:'<div class="empty">Sin préstamos cerrados todavía.</div>'}`;
+  $('#newloan').onclick=loanOut}
+function recOpts(teamId,sel){const t=today();return`<option value="">Sin vincular</option>`+S.recs.filter(r=>!r.deleted&&r.team===teamId&&r.date>=addD(t,-3)).sort(byDT).map(r=>`<option value="${esc(r.id)}"${r.id===sel?' selected':''}>${esc(fD(r.date))} ${esc(r.time)} vs ${esc(r.rival)} (${esc(camName(r.camera))})</option>`).join('')}
+function loanOut(){const mt=myTeam(),me=!isAdmin?perfil():'';const tm=mt&&mt!=='__none'?mt:(coach(me)?.team||'');
+  const free=cfg().cameras.find(c=>!openLoan(c.id)&&c.status!=='mantenimiento'&&(!tm||team(tm)?.camera===c.id))||cfg().cameras.find(c=>!openLoan(c.id));
+  modal(`<h3>Recogida de cámara</h3><form class="f" id="lo" style="margin-top:10px">
+  <label><span>Fecha y hora<span class="ast"> *</span></span><input type="datetime-local" id="l-out" value="${nowLocal()}" required></label>
+  <label><span>Quién recoge<span class="ast"> *</span></span><select id="l-coach" required>${coachOpts(me,'Elige entrenador…')}</select></label>
+  <label><span>Cámara<span class="ast"> *</span></span><select id="l-cam" required>${cfg().cameras.map(c=>{const o=openLoan(c.id);return`<option value="${esc(c.id)}"${c.id===free?.id?' selected':''}${o?' disabled':''}>${esc(c.name)}${o?' — prestada a '+esc(coachName(o.coach)):c.status==='mantenimiento'?' — en mantenimiento':''}</option>`}).join('')}</select></label>
+  <label><span>Equipo<span class="ast"> *</span></span><select id="l-team" required>${teamOpts(tm,{blank:'Elige equipo…'})}</select></label>
+  <label>Partido vinculado<select id="l-rec">${recOpts(tm)}</select></label>
+  <label>Observaciones<input id="l-notes"></label>
+  <div class="row"><button class="btn" type="submit">Guardar recogida</button><button class="btn ghost" type="button" data-close>Cancelar</button></div></form>`);
+  const setT=t=>{$('#l-rec').innerHTML=recOpts(t);const c=team(t)?.camera;if(c&&!openLoan(c))$('#l-cam').value=c};
+  $('#l-coach').onchange=e=>{const t=coach(e.target.value)?.team;if(t&&!myTeam()){$('#l-team').value=t;setT(t)}};
+  $('#l-team').onchange=e=>setT(e.target.value);
+  $('#lo').onsubmit=async e=>{e.preventDefault();const v={outAt:$('#l-out').value,coach:$('#l-coach').value,camera:$('#l-cam').value,team:$('#l-team').value,rec:$('#l-rec').value,notes:$('#l-notes').value.trim()};
+    if(!v.coach||!v.camera||!v.team||!v.outAt){toast('Faltan campos obligatorios');return}
+    if(openLoan(v.camera)){toast('Esa cámara ya está prestada');return}
+    Object.assign(v,{createdAt:new Date().toISOString(),createdBy:uid,deleted:false,inAt:''});
+    if(await w(()=>db.collection('loans').add(v),'Recogida registrada')){close();route()}}}
+function loanIn(id){const l=S.loans.find(x=>x.id===id);if(!l)return;
+  modal(`<h3>Devolución · ${esc(camName(l.camera))}</h3><p class="muted small">Recogida por ${esc(coachName(l.coach))} el ${esc(fDT(l.outAt))}</p><form class="f" id="li">
+  <label><span>Fecha y hora<span class="ast"> *</span></span><input type="datetime-local" id="i-at" value="${nowLocal()}" required></label>
+  <label><span>Quién devuelve<span class="ast"> *</span></span><select id="i-coach" required>${coachOpts(l.coach,'Elige…')}</select></label>
+  <label><span>Estado de la cámara<span class="ast"> *</span></span><select id="i-cond">${listOpts(COND,'OK')}</select></label>
+  <label>Observaciones<input id="i-notes"></label>
+  <div class="row"><button class="btn" type="submit">Guardar devolución</button><button class="btn ghost" type="button" data-close>Cancelar</button></div></form>`);
+  $('#li').onsubmit=async e=>{e.preventDefault();const at=$('#i-at').value;if(at<l.outAt){toast('La devolución no puede ser anterior a la recogida');return}
+    if(await w(()=>db.doc('loans/'+id).update({inAt:at,inCoach:$('#i-coach').value,cond:$('#i-cond').value,inNotes:$('#i-notes').value.trim(),returnedBy:uid}),'Devolución registrada')){close();route()}}}
+
+/* ---------- CALENDARIO ---------- */
+function calRecs(){return recs().filter(r=>(!cal.team||r.team===cal.team)&&(!cal.cat||team(r.team)?.category===cal.cat)&&(!cal.cam||r.camera===cal.cam)&&(!cal.side||r.side===cal.side))}
+function vCalendario(){
+  const R=calRecs(),ref=pISO(calRef);let start,days,title;
+  if(calMode==='month'){const f=new Date(ref.getFullYear(),ref.getMonth(),1);start=new Date(f);start.setDate(1-((f.getDay()+6)%7));days=42;title=MES[ref.getMonth()]+' '+ref.getFullYear()}
+  else{start=new Date(ref);start.setDate(ref.getDate()-((ref.getDay()+6)%7));days=7;title='Semana del '+fD(iso(start))}
+  const cells=[];for(let i=0;i<days;i++){const d=new Date(start);d.setDate(start.getDate()+i);cells.push(iso(d))}
+  if(calMode==='month'&&!cells.slice(35).some(c=>c.slice(5,7)===calRef.slice(5,7)))cells.length=35;
+  const cats=[...new Set(cfg().teams.map(t=>t.category))];
+  V.innerHTML=`<div class="row" style="justify-content:space-between;margin-top:18px"><h2 style="margin:0;text-transform:capitalize">${esc(title)}</h2>
+  <div class="row"><div class="seg" id="c-mode"><button data-m="month" class="${calMode==='month'?'on':''}">Mes</button><button data-m="week" class="${calMode==='week'?'on':''}">Semana</button></div></div></div>
+  <div class="row" style="margin:10px 0"><button class="btn ghost sm" data-nav="-1" aria-label="Anterior">‹ Anterior</button><button class="btn ghost sm" data-nav="0">Hoy</button><button class="btn ghost sm" data-nav="1" aria-label="Siguiente">Siguiente ›</button></div>
+  <div class="filters"><select data-cf="team">${teamOpts(cal.team,{blank:'Todos los equipos'})}</select><select data-cf="cat">${listOpts(cats,cal.cat,'Todas las categorías')}</select><select data-cf="cam">${camOpts(cal.cam,'Todas las cámaras')}</select><select data-cf="side"><option value="">Local y visitante</option><option value="L"${cal.side==='L'?' selected':''}>Local</option><option value="V"${cal.side==='V'?' selected':''}>Visitante</option></select></div>
+  <div class="row small" style="gap:12px;margin-bottom:8px">${cfg().cameras.map(c=>`<span><i class="dot" style="--c:${esc(c.color)}"></i>${esc(c.name)}</span>`).join('')}</div>
+  ${calMode==='month'?`<div class="cal">${DOW.map(d=>`<div class="h">${d}</div>`).join('')}${cells.map(c=>{const ds=R.filter(r=>r.date===c).sort(byDT);return`<button data-day="${c}" class="${c.slice(5,7)!==calRef.slice(5,7)?'o ':''}${c===today()?'t ':''}${c===calSel?'s':''}"><b>${+c.slice(8)}</b><span class="ds">${ds.slice(0,4).map(r=>`<em style="--c:${esc(camCol(r.camera))}">${esc(r.time)} ${esc(teamName(r.team))}</em>`).join('')}${ds.length>4?`<em style="--c:transparent">+${ds.length-4}</em>`:''}</span></button>`}).join('')}</div>
+  <h2>${esc(fD(calSel))}</h2>${dayList(R,calSel)}`
+  :cells.map(c=>`<h3 style="margin-top:16px">${DOW[(pISO(c).getDay()+6)%7]} ${esc(fD(c))}</h3>${dayList(R,c)}`).join('')}`}
+function dayList(R,d){const ds=R.filter(r=>r.date===d).sort(byDT);return ds.length?`<div class="list">${ds.map(r=>recItem(r)).join('')}</div>`:`<div class="muted small">Sin partidos.</div>`}
+
+/* ---------- AJUSTES ---------- */
+const getP=(o,p)=>p.split('.').reduce((a,k)=>a?.[k],o);
+function setP(o,p,v){const k=p.split('.'),l=k.pop();k.reduce((a,x)=>a[x],o)[l]=v}
+const inp=(k,lab,type='text',extra='')=>`<label>${esc(lab)}<input type="${type}" data-k="${k}" value="${esc(getP(D,k)??'')}" ${extra}></label>`;
+const sel=(k,lab,opts)=>`<label>${esc(lab)}<select data-k="${k}">${opts}</select></label>`;
+function vAjustes(){
+  if(!D||!dirty)D=JSON.parse(JSON.stringify(S.config||EMPTY));
+  D.settings=Object.assign({},EMPTY.settings,D.settings||{});
+  const tabs=[['camaras','Cámaras'],['equipos','Equipos'],['entrenadores','Entrenadores'],['listas','Listas'],['parametros','Parámetros'],['datos','Importar / exportar'],['papelera','Papelera']];
+  let b='';const ro=!isAdmin;
+  if(setTab==='camaras')b=D.cameras.map((c,i)=>`<div class="edr">${inp(`cameras.${i}.name`,'Nombre')}${inp(`cameras.${i}.model`,'Modelo')}${inp(`cameras.${i}.serial`,'Nº de serie')}${inp(`cameras.${i}.color`,'Color','color')}${sel(`cameras.${i}.status`,'Estado',`<option value="activa"${c.status!=='mantenimiento'?' selected':''}>Activa</option><option value="mantenimiento"${c.status==='mantenimiento'?' selected':''}>En mantenimiento</option>`)}<button class="btn ghost sm" data-rm="cameras" data-i="${i}">Quitar</button></div>`).join('')+`<button class="btn ghost" data-add="cameras">+ Añadir cámara</button>`;
+  if(setTab==='equipos'){const cats=D.categories;b=`<p class="small muted">${D.teams.length} equipos. La cámara asignada se preselecciona al registrar.</p>`+D.teams.map((t,i)=>`<div class="edr">${inp(`teams.${i}.name`,'Equipo')}${sel(`teams.${i}.category`,'Categoría',listOpts(cats.includes(t.category)?cats:[...cats,t.category],t.category))}${sel(`teams.${i}.camera`,'Cámara asignada',`<option value="">Sin asignar</option>`+D.cameras.map(c=>`<option value="${esc(c.id)}"${c.id===t.camera?' selected':''}>${esc(c.name)}</option>`).join(''))}${sel(`teams.${i}.coach`,'Entrenador',`<option value="">—</option>`+D.coaches.map(c=>`<option value="${esc(c.id)}"${c.team===t.id?' selected':''}>${esc((c.name+' '+c.surname).trim())}</option>`).join(''))}<button class="btn ghost sm" data-rm="teams" data-i="${i}">Quitar</button></div>`).join('')+`<button class="btn ghost" data-add="teams">+ Añadir equipo</button>`}
+  if(setTab==='entrenadores')b=`<p class="small muted">${D.coaches.length} entrenadores.</p>`+D.coaches.map((c,i)=>`<div class="edr">${inp(`coaches.${i}.name`,'Nombre')}${inp(`coaches.${i}.surname`,'Apellidos')}${sel(`coaches.${i}.team`,'Equipo',`<option value="">—</option>`+D.teams.map(t=>`<option value="${esc(t.id)}"${t.id===c.team?' selected':''}>${esc(t.name)}</option>`).join(''))}${inp(`coaches.${i}.email`,'Email','email')}${sel(`coaches.${i}.role`,'Rol',listOpts(['Entrenador','Segundo entrenador','Delegado','Coordinador'],c.role||'Entrenador'))}<label style="grid-template-columns:auto 1fr;align-items:center">Alta Gesklub<input type="checkbox" data-k="coaches.${i}.gesklub"${c.gesklub?' checked':''}></label><button class="btn ghost sm" data-rm="coaches" data-i="${i}">Quitar</button></div>`).join('')+`<button class="btn ghost" data-add="coaches">+ Añadir entrenador</button>`;
+  if(setTab==='listas')b=`<p class="small muted">Una opción por línea. Estas listas alimentan los desplegables.</p><div class="grid2">${[['categories','Categorías'],['rivals','Rivales'],['fields','Campos'],['competitions','Competiciones / jornadas']].map(([k,l])=>`<label>${l} (${D[k].length})<textarea data-lines="${k}" rows="10">${esc(D[k].join('\n'))}</textarea></label>`).join('')}</div>`;
+  if(setTab==='parametros')b=`<form class="f" onsubmit="return false">${inp('season','Temporada activa')}<div class="two">${inp('settings.overlapMin','Margen de solapamiento (minutos)','number','min="0" step="15"')}${inp('settings.loanMaxH','Horas máximas de préstamo','number','min="1"')}</div><div class="two">${inp('settings.slotStart','Primera franja','time')}${inp('settings.slotEnd','Última franja','time')}</div><div class="two">${inp('settings.slotStep','Intervalo de franjas (min)','number','min="5" step="5"')}${inp('settings.noRecWeeks','Aviso "sin grabar" (semanas)','number','min="1"')}</div></form>`;
+  if(setTab==='datos')b=`<div class="panel"><h3>Importar</h3><p class="small muted">Copia las filas desde Excel (o un CSV con ; o ,) y pégalas aquí. La primera fila puede ser la cabecera.<br><b>Entrenadores:</b> Nombre · Apellidos · Equipo · Email<br><b>Grabaciones:</b> Equipo · Fecha (dd/mm/aaaa) · Hora · Rival · Cámara · Local/Visitante</p>
+  <form class="f" id="imp" style="max-width:none"><select id="imp-t"><option value="coaches">Entrenadores</option><option value="recs">Grabaciones</option></select><textarea id="imp-x" rows="7" placeholder="Pega aquí…"></textarea><div class="row"><button class="btn" type="submit"${ro?' disabled':''}>Importar</button><span id="imp-r" class="small muted"></span></div></form></div>
+  <div class="panel" style="margin-top:12px"><h3>Exportar</h3><p class="small muted">Archivos CSV que se abren directamente en Excel.</p><div class="row"><button class="btn ghost" data-export="recs">Grabaciones</button><button class="btn ghost" data-export="loans">Préstamos</button><button class="btn ghost" data-export="coaches">Entrenadores</button></div></div>`+(LOCAL?`<div class="panel" style="margin-top:12px"><h3>Instalar en el móvil</h3><p class="small muted">Añade VEO Control a la pantalla de inicio para abrirla como una app.</p><button class="btn ghost" id="inst-help">Cómo instalarla</button></div><div class="panel" style="margin-top:12px"><h3>Copia de seguridad</h3><p class="small muted">En esta versión los datos se guardan solo en este navegador. Descarga una copia a menudo y cárgala en otro dispositivo para pasar los datos.</p><div class="row"><button class="btn" id="bk-out">Descargar copia (.json)</button><label class="btn ghost" style="display:inline-flex;align-items:center">Cargar copia<input type="file" id="bk-in" accept=".json,application/json" hidden></label></div></div>`:'');
+  if(setTab==='papelera'){const dr=S.recs.filter(r=>r.deleted),dl=S.loans.filter(l=>l.deleted);b=(dr.length||dl.length)?`<div class="list">${dr.map(r=>`<div class="item"><div class="when">${esc(fD(r.date).slice(0,5))}<small>Grabación</small></div><div class="what"><b>${esc(teamName(r.team))} vs ${esc(r.rival)}</b><div class="meta">Borrada ${esc(fDT(r.deletedAt||''))}</div></div><div class="act"><button class="btn sm" data-restore="recordings/${esc(r.id)}">Restaurar</button>${isAdmin?`<button class="btn ghost sm" data-purge="recordings/${esc(r.id)}">Eliminar definitivamente</button>`:''}</div></div>`).join('')}${dl.map(l=>`<div class="item"><div class="when">${esc(fD(l.outAt).slice(0,5))}<small>Préstamo</small></div><div class="what"><b>${esc(camName(l.camera))} · ${esc(coachName(l.coach))}</b><div class="meta">Borrado ${esc(fDT(l.deletedAt||''))}</div></div><div class="act"><button class="btn sm" data-restore="loans/${esc(l.id)}">Restaurar</button>${isAdmin?`<button class="btn ghost sm" data-purge="loans/${esc(l.id)}">Eliminar definitivamente</button>`:''}</div></div>`).join('')}</div>`:'<div class="empty">La papelera está vacía.</div>'}
+  const cfgTab=!['datos','papelera'].includes(setTab);
+  V.innerHTML=`<h2>Ajustes</h2>${ro?'<div class="alert">Solo el coordinador puede cambiar la configuración. Puedes consultarla.</div>':''}
+  <div class="stabs">${tabs.map(([k,l])=>`<button data-st="${k}" class="${k===setTab?'on':''}">${l}</button>`).join('')}</div>
+  ${cfgTab?`<fieldset style="border:0;padding:0;margin:0"${ro?' disabled':''}><div class="ed">${b}</div></fieldset>`:b}
+  <div class="savebar" id="sb"${dirty?'':' hidden'}><span>Cambios sin guardar</span><span class="row"><button class="btn ghost sm" id="sb-x" style="color:inherit">Descartar</button><button class="btn sm" id="sb-ok">Guardar</button></span></div>`}
+function mark(){dirty=true;const s=$('#sb');s&&(s.hidden=false)}
+async function saveCfg(){
+  D.teams.forEach(t=>{delete t.coach});
+  ['overlapMin','loanMaxH','slotStep','noRecWeeks'].forEach(k=>D.settings[k]=Number(D.settings[k])||EMPTY.settings[k]);
+  if(await w(()=>db.doc('config/main').set(D),'Configuración guardada')){dirty=false;vAjustes()}}
+function parseRows(txt){const lines=txt.split(/\r?\n/).filter(l=>l.trim());if(!lines.length)return[];const sep=lines[0].includes('\t')?'\t':lines[0].includes(';')?';':',';return lines.map(l=>l.split(sep).map(c=>c.replace(/^"|"$/g,'').trim()))}
+async function doImport(e){e.preventDefault();const t=$('#imp-t').value,rows=parseRows($('#imp-x').value);let n=0,skip=[];
+  const findTeam=s=>cfg().teams.find(x=>norm(x.name)===norm(s)||norm(x.name).replace(/\s*\(.*\)/,'')===norm(s));
+  if(t==='coaches'){const C=JSON.parse(JSON.stringify(cfg()));
+    rows.forEach(r=>{if(norm(r[0])==='nombre')return;const tm=findTeam(r[2]);const ex=C.coaches.find(c=>norm(c.name)===norm(r[0])&&norm(c.surname)===norm(r[1]));
+      if(ex){if(r[3])ex.email=r[3];if(tm)ex.team=tm.id}else C.coaches.push({id:uidN(),name:r[0]||'',surname:r[1]||'',team:tm?.id||'',email:r[3]||'',role:'Entrenador',gesklub:false});n++});
+    if(await w(()=>db.doc('config/main').set(C)))$('#imp-r').textContent=`${n} entrenadores importados o actualizados.`}
+  else{for(const r of rows){if(norm(r[0])==='equipo')continue;const tm=findTeam(r[0]),c=cfg().cameras.find(x=>norm(x.name)===norm(r[4])),m=(r[1]||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if(!tm||!m||!r[3]){skip.push(r[0]||'?');continue}
+      const v={date:m[3]+'-'+pad(m[2])+'-'+pad(m[1]),time:(r[2]||'').padStart(5,'0'),team:tm.id,rival:r[3],camera:c?.id||'',side:/^v/i.test(r[5]||'')?'V':'L',field:'',competition:'',status:'Grabado',url:'',notes:'',createdAt:new Date().toISOString(),createdBy:uid,deleted:false};
+      if(await w(()=>db.collection('recordings').add(v)))n++}
+    $('#imp-r').textContent=`${n} grabaciones importadas.`+(skip.length?` Sin importar (equipo o fecha no reconocidos): ${skip.join(', ')}.`:'')}}
+async function doExport(k){
+  let rows;const q=v=>{const s=String(v??'');return/[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  if(k==='recs')rows=[['Fecha','Hora','Equipo','Categoría','Rival','Cámara','Local/Visitante','Campo','Competición','Estado','Enlace','Observaciones'],...recs().sort(byDT).map(r=>[fD(r.date),r.time,teamName(r.team),team(r.team)?.category,r.rival,camName(r.camera),r.side==='L'?'Local':'Visitante',r.field,r.competition,r.status,r.url,r.notes])];
+  if(k==='loans')rows=[['Fecha recogida','Quién recoge','Fecha devolución','Quién devuelve','Cámara','Equipo','Partido','Estado cámara','Observaciones'],...loans().sort((a,b)=>a.outAt.localeCompare(b.outAt)).map(l=>{const r=S.recs.find(x=>x.id===l.rec);return[fDT(l.outAt),coachName(l.coach),fDT(l.inAt),l.inAt?coachName(l.inCoach):'',camName(l.camera),teamName(l.team),r?fD(r.date)+' vs '+r.rival:'',l.cond||'',[l.notes,l.inNotes].filter(Boolean).join(' · ')]})];
+  if(k==='coaches')rows=[['Nombre','Apellidos','Equipo','Rol','Email','Alta Gesklub'],...cfg().coaches.map(c=>[c.name,c.surname,teamName(c.team),c.role||'Entrenador',c.email,c.gesklub?'Sí':'No'])];
+  const csv='﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n'),fn=`veo-${k==='recs'?'grabaciones':k==='loans'?'prestamos':'entrenadores'}-${today()}.csv`;
+  if(LOCAL){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=fn;document.body.appendChild(a);a.click();a.remove();return}
+  try{const dl=await claude.use('downloads');if(dl){await dl.save({filename:fn,data:csv});return}}catch(e){if(e?.code!=='declined'&&!/declin|cancel/i.test(e?.message||''))console.warn(e);else return}
+  modal(`<h3>Copiar CSV</h3><p class="small muted">La descarga no está disponible aquí. Copia el texto y pégalo en Excel.</p><textarea rows="10" id="csvx">${esc(csv.slice(1))}</textarea><div class="row" style="margin-top:10px"><button class="btn" id="cp">Copiar</button><button class="btn ghost" data-close>Cerrar</button></div>`);
+  $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(csv.slice(1));toast('Copiado')}catch(e){$('#csvx').select();toast('Selecciona y copia manualmente')}}}
+
+/* ---------- PERFIL ---------- */
+function updWho(){const p=perfil();$('#who').textContent=isAdmin?'Coordinador':coach(p)?coachName(p).split(' ')[0]+' · '+teamName(coach(p).team):'Elige perfil';$('#season').textContent='CD Toledo · temporada '+(cfg().season||'')}
+function pickWho(){
+  if(isAdmin){modal(`<h3>Coordinador</h3><p>Tienes acceso total: ves todos los equipos y puedes cambiar la configuración.</p><p class="small muted">${LOCAL?'En esta versión los datos se guardan en este navegador. Usa Ajustes › Importar / exportar › Copia de seguridad para pasarlos a otro dispositivo.':'Para que un entrenador registre sus partidos, comparte esta página con él con permiso de <b>Colaborador</b>. Al abrirla elegirá su nombre y solo verá su equipo.'}</p><button class="btn" data-close>Entendido</button>`);return}
+  modal(`<h3>¿Quién eres?</h3><p class="small muted">Elige tu nombre para ver y registrar solo los partidos de tu equipo.</p><label>Entrenador<select id="pw">${coachOpts(perfil(),'Elige tu nombre…')}</select></label><div class="row" style="margin-top:14px"><button class="btn" id="pwok">Continuar</button></div>`);
+  $('#pwok').onclick=()=>{const v=$('#pw').value;if(!v){toast('Elige tu nombre');return}store.set('veo-perfil',v);close();updWho();route()}}
+$('#who').onclick=pickWho;
+
+/* ---------- EVENTOS ---------- */
+V.addEventListener('click',e=>{const b=e.target.closest('button,[data-day]');if(!b)return;const d=b.dataset;
+  if(d.s){side=d.s;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));formCheck()}
+  else if(d.edit){editId=d.edit;location.hash==='#registrar'?vRegistrar():location.hash='#registrar';scrollTo(0,0)}
+  else if(d.delRec)ask('¿Mover esta grabación a la papelera?','Mover a la papelera',()=>w(()=>db.doc('recordings/'+d.delRec).update({deleted:true,deletedAt:nowLocal()}),'En la papelera (Ajustes › Papelera)'));
+  else if(d.delLoan)ask('¿Mover este préstamo a la papelera?','Mover a la papelera',()=>w(()=>db.doc('loans/'+d.delLoan).update({deleted:true,deletedAt:nowLocal()}),'En la papelera'));
+  else if(d.ret)loanIn(d.ret);
+  else if(d.restore)w(()=>db.doc(d.restore).update({deleted:false}),'Restaurado');
+  else if(d.purge)ask('¿Eliminar definitivamente? No se puede deshacer.','Eliminar',()=>w(()=>db.doc(d.purge).delete(),'Eliminado'));
+  else if(d.export)doExport(d.export);
+  else if(d.m){calMode=d.m;vCalendario()}
+  else if(d.nav){if(d.nav==='0'){calRef=today();calSel=today()}else{const r=pISO(calRef);calMode==='month'?r.setMonth(r.getMonth()+ +d.nav,1):r.setDate(r.getDate()+7*d.nav);calRef=iso(r)}vCalendario()}
+  else if(d.day){calSel=d.day;vCalendario();$('#view h2:last-of-type')?.scrollIntoView({block:'start',behavior:'smooth'})}
+  else if(d.st){setTab=d.st;vAjustes()}
+  else if(d.add){e.preventDefault();const k=d.add,n=D[k].length;D[k].push(k==='cameras'?{id:uidN(),name:'VEO '+(n+1),model:'',serial:'',color:'#555555',status:'activa'}:k==='teams'?{id:uidN(),name:'',category:D.categories[0]||'',camera:''}:{id:uidN(),name:'',surname:'',team:'',email:'',role:'Entrenador',gesklub:false});mark();vAjustes()}
+  else if(d.rm){e.preventDefault();const k=d.rm,i=+d.i,it=D[k][i];const nm=it.name||'este elemento';ask(`¿Quitar ${nm}? Se aplicará al guardar.`,'Quitar',()=>{D[k].splice(i,1);mark();vAjustes()})}
+  else if(b.id==='bk-out'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db._all())],{type:'application/json'}));a.download='veo-copia-'+today()+'.json';document.body.appendChild(a);a.click();a.remove()}
+  else if(b.id==='inst-help'){deferredPrompt?ib.click():installHelp()}
+  else if(b.id==='sb-ok')saveCfg();
+  else if(b.id==='sb-x'){dirty=false;vAjustes()}
+  else if(b.id==='f-cancel'){editId=null;vRegistrar()}});
+V.addEventListener('input',e=>{const t=e.target,d=t.dataset;
+  if(d.k){if(t.type!=='checkbox'&&t.tagName!=='SELECT'){setP(D,d.k,t.value);mark()}}
+  else if(d.lines){D[d.lines]=t.value.split('\n').map(s=>s.trim()).filter(Boolean);mark()}
+  else if(t.id==='h-q'){hist.q=t.value;renderHist()}
+  else if(t.closest('#rf'))formCheck()});
+V.addEventListener('change',e=>{const t=e.target,d=t.dataset;
+  if(d.k&&(t.type==='checkbox'||t.tagName==='SELECT')){const m=d.k.match(/^teams\.(\d+)\.coach$/);
+    if(m){const tid=D.teams[+m[1]].id;D.coaches.forEach(c=>{if(c.team===tid)c.team=''});const c=D.coaches.find(c=>c.id===t.value);if(c)c.team=tid}
+    else setP(D,d.k,t.type==='checkbox'?t.checked:t.value);mark()}
+  else if(t.id==='f-team'){const c=team(t.value)?.camera;if(c)$('#f-cam').value=c;formCheck()}
+  else if(t.closest('#rf'))formCheck();
+  else if(t.id==='h-team'||t.id==='h-status'){hist[t.id.slice(2)]=t.value;renderHist()}
+  else if(d.cf){cal[d.cf]=t.value;vCalendario()}
+  else if(t.id==='bk-in'&&t.files[0]){const f=t.files[0];f.text().then(x=>{let o;try{o=JSON.parse(x)}catch(e){toast('El archivo no es una copia válida');return}if(!o||!o['config/main']){toast('El archivo no es una copia válida');return}ask('¿Sustituir todos los datos de este navegador por la copia?','Sustituir',async()=>{db._replace(o);toast('Copia cargada')})})}});
+V.addEventListener('submit',e=>{if(e.target.id==='rf')saveRec(e);else if(e.target.id==='imp')doImport(e)});
+
+/* ---------- ROUTER ---------- */
+const VIEWS={inicio:vInicio,registrar:vRegistrar,prestamos:vPrestamos,calendario:vCalendario,ajustes:vAjustes};
+const cur=()=>{const h=location.hash.slice(1);return VIEWS[h]?h:'inicio'};
+function route(){const v=cur();document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));updWho();if(v!=='registrar')editId=null;VIEWS[v]()}
+addEventListener('hashchange',()=>{route();scrollTo(0,0)});
+function refresh(){const v=cur();updWho();if(!$('#modal').hidden&&v!=='ajustes')return;
+  if(v==='registrar'){renderHist();formCheck()}else if(v==='ajustes'){if(!dirty)vAjustes()}else VIEWS[v]()}
+route();
+
+
+/* ---------- MODO LOCAL (fuera de Claude): datos guardados en este navegador ---------- */
+const SEED={"config/main": {"season": "2026/27", "settings": {"overlapMin": 150, "loanMaxH": 24, "slotStart": "08:00", "slotEnd": "21:00", "slotStep": 15, "noRecWeeks": 3}, "cameras": [{"id": "veo1", "name": "VEO 1", "model": "VEO Cam Analytics", "serial": "141482", "color": "#0a6b35", "status": "activa"}, {"id": "veo2", "name": "VEO 2", "model": "VEO Cam 2", "serial": "141520", "color": "#1d5fd1", "status": "activa"}, {"id": "veo3", "name": "VEO 3", "model": "VEO Cam 3", "serial": "141524", "color": "#d9822b", "status": "activa"}], "categories": ["Filial", "Femenino", "Juvenil", "Cadete", "Infantil", "Alevín", "Benjamín", "Prebenjamín"], "teams": [{"id": "filial", "name": "Filial", "category": "Filial", "camera": "veo1"}, {"id": "femenino", "name": "Femenino", "category": "Femenino", "camera": "veo1"}, {"id": "juvenil-a", "name": "Juvenil A (División de Honor)", "category": "Juvenil", "camera": "veo1"}, {"id": "juvenil-b", "name": "Juvenil B", "category": "Juvenil", "camera": "veo1"}, {"id": "juvenil-c", "name": "Juvenil C", "category": "Juvenil", "camera": "veo1"}, {"id": "juvenil-d", "name": "Juvenil D", "category": "Juvenil", "camera": ""}, {"id": "cadete-a", "name": "Cadete A", "category": "Cadete", "camera": "veo1"}, {"id": "cadete-b", "name": "Cadete B", "category": "Cadete", "camera": "veo2"}, {"id": "cadete-c", "name": "Cadete C", "category": "Cadete", "camera": "veo1"}, {"id": "cadete-d", "name": "Cadete D", "category": "Cadete", "camera": "veo2"}, {"id": "cadete-e", "name": "Cadete E", "category": "Cadete", "camera": "veo2"}, {"id": "cadete-f", "name": "Cadete F", "category": "Cadete", "camera": "veo2"}, {"id": "cadete-g", "name": "Cadete G", "category": "Cadete", "camera": "veo2"}, {"id": "infantil-a", "name": "Infantil A", "category": "Infantil", "camera": "veo1"}, {"id": "infantil-b", "name": "Infantil B", "category": "Infantil", "camera": "veo2"}, {"id": "infantil-c", "name": "Infantil C", "category": "Infantil", "camera": "veo1"}, {"id": "infantil-d", "name": "Infantil D", "category": "Infantil", "camera": "veo2"}, {"id": "infantil-e", "name": "Infantil E", "category": "Infantil", "camera": "veo2"}, {"id": "infantil-f", "name": "Infantil F", "category": "Infantil", "camera": "veo2"}, {"id": "infantil-g", "name": "Infantil G", "category": "Infantil", "camera": "veo2"}, {"id": "alevin-a", "name": "Alevín A", "category": "Alevín", "camera": "veo3"}, {"id": "alevin-b", "name": "Alevín B", "category": "Alevín", "camera": "veo3"}, {"id": "alevin-c", "name": "Alevín C", "category": "Alevín", "camera": "veo3"}, {"id": "alevin-d", "name": "Alevín D", "category": "Alevín", "camera": "veo3"}, {"id": "alevin-e", "name": "Alevín E", "category": "Alevín", "camera": "veo3"}, {"id": "alevin-f", "name": "Alevín F", "category": "Alevín", "camera": "veo3"}, {"id": "alevin-g", "name": "Alevín G", "category": "Alevín", "camera": "veo3"}, {"id": "benjamin-a", "name": "Benjamín A", "category": "Benjamín", "camera": "veo3"}, {"id": "benjamin-b", "name": "Benjamín B", "category": "Benjamín", "camera": "veo3"}, {"id": "benjamin-c", "name": "Benjamín C", "category": "Benjamín", "camera": "veo3"}, {"id": "benjamin-d", "name": "Benjamín D", "category": "Benjamín", "camera": "veo3"}, {"id": "benjamin-e", "name": "Benjamín E", "category": "Benjamín", "camera": "veo3"}, {"id": "prebenjamin-a", "name": "Prebenjamín A", "category": "Prebenjamín", "camera": "veo3"}, {"id": "prebenjamin-b", "name": "Prebenjamín B", "category": "Prebenjamín", "camera": "veo3"}], "coaches": [{"id": "c01", "name": "Alberto", "surname": "Serrano Martín", "team": "alevin-a", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c02", "name": "José Luis", "surname": "Álvarez Valido", "team": "alevin-b", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c03", "name": "Ricardo", "surname": "Mingorance Fernández", "team": "alevin-c", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c04", "name": "José Luis", "surname": "Cruz Lozano", "team": "alevin-d", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c05", "name": "Manuel Plácido", "surname": "Vargas Quiñonez", "team": "alevin-e", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c06", "name": "Hugo", "surname": "Zarza Gijón", "team": "alevin-f", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c07", "name": "Hugo", "surname": "Muñoz Ruano", "team": "alevin-g", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c08", "name": "Carmen", "surname": "Melero Fillola", "team": "benjamin-a", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c09", "name": "Borja", "surname": "García Mújica", "team": "benjamin-c", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c10", "name": "Rocío", "surname": "Lucena Castro", "team": "benjamin-d", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c11", "name": "Lara", "surname": "López Ramírez-Oliva", "team": "benjamin-e", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c12", "name": "Álvaro", "surname": "Fournier de Paz", "team": "cadete-a", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c13", "name": "Daniel", "surname": "Gutiérrez Cano", "team": "cadete-b", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c14", "name": "Rafael", "surname": "Pagés", "team": "cadete-c", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c15", "name": "Benjamín", "surname": "García Suárez", "team": "cadete-d", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c16", "name": "Óscar", "surname": "Hernández", "team": "cadete-e", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c17", "name": "Raúl", "surname": "Gamero Pérez Moreno", "team": "cadete-f", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c18", "name": "Miguel Ángel", "surname": "García Martínez", "team": "cadete-g", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c19", "name": "Adrián", "surname": "Arce García", "team": "infantil-a", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c20", "name": "Carlos", "surname": "Aguado Ruiz", "team": "infantil-b", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c21", "name": "Alex", "surname": "Gómez", "team": "infantil-c", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c22", "name": "Raúl", "surname": "Vieitez Bazán", "team": "infantil-d", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c23", "name": "Alejandro", "surname": "Castillo Rueda", "team": "infantil-e", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c24", "name": "Daniel", "surname": "Molina García", "team": "juvenil-b", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c25", "name": "Koke", "surname": "Tarifa Castañeda", "team": "juvenil-c", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c26", "name": "Julián", "surname": "Bullido Hernández", "team": "juvenil-d", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c27", "name": "Maximiliano", "surname": "Medina Fernández", "team": "prebenjamin-a", "email": "", "role": "Entrenador", "gesklub": false}, {"id": "c28", "name": "Aarón", "surname": "García Cortés", "team": "prebenjamin-b", "email": "", "role": "Entrenador", "gesklub": false}], "rivals": ["Alevín A", "C.D. Alameda E.M.F.", "CD Guadalajara", "CD Marchamalo", "CD Mocejón", "CMD Mora A", "Dinamo Guadalajara", "La Roda U.D. Miguelitos Ruiz", "Real Madrid", "Trival Valderas"], "fields": ["Salto del Caballo", "Campo del rival"], "competitions": ["Liga", "Copa", "Amistoso", "Torneo"]}, "recordings/h01": {"date": "2026-11-07", "time": "16:00", "team": "femenino", "rival": "Dinamo Guadalajara", "camera": "veo2", "side": "V", "field": "", "competition": "", "status": "Grabado", "url": "", "notes": "", "createdAt": "2026-11-23T22:00:00Z", "createdBy": "importado", "deleted": false}, "recordings/h02": {"date": "2026-10-31", "time": "12:30", "team": "juvenil-a", "rival": "Real Madrid", "camera": "veo1", "side": "L", "field": "", "competition": "", "status": "Grabado", "url": "", "notes": "", "createdAt": "2026-11-23T22:00:00Z", "createdBy": "importado", "deleted": false}, "recordings/h03": {"date": "2026-11-07", "time": "16:00", "team": "juvenil-a", "rival": "Trival Valderas", "camera": "veo1", "side": "V", "field": "", "competition": "", "status": "Grabado", "url": "", "notes": "", "createdAt": "2026-11-23T22:00:00Z", "createdBy": "importado", "deleted": false}, "recordings/h04": {"date": "2026-10-31", "time": "09:15", "team": "alevin-c", "rival": "Alevín A", "camera": "veo3", "side": "L", "field": "", "competition": "", "status": "Grabado", "url": "", "notes": "", "createdAt": "2026-11-23T22:00:00Z", "createdBy": "importado", "deleted": false}, "recordings/h05": {"date": "2026-10-07", "time": "11:00", "team": "alevin-c", "rival": "CMD Mora A", "camera": "veo2", "side": "L", "field": "", "competition": "", "status": "Grabado", "url": "", "notes": "Revisar fecha: en la hoja figura 7/10/2026 (¿7/11?).", "createdAt": "2026-11-23T22:00:00Z", "createdBy": "importado", "deleted": false}, "recordings/h06": {"date": "2026-11-07", "time": "10:30", "team": "cadete-a", "rival": "C.D. Alameda E.M.F.", "camera": "veo2", "side": "V", "field": "", "competition": "", "status": "Grabado", "url": "", "notes": "", "createdAt": "2026-11-23T22:00:00Z", "createdBy": "importado", "deleted": false}, "recordings/h07": {"date": "2026-11-07", "time": "12:45", "team": "infantil-a", "rival": "C.D. Alameda E.M.F.", "camera": "veo2", "side": "V", "field": "", "competition": "", "status": "Grabado", "url": "", "notes": "", "createdAt": "2026-11-23T22:00:00Z", "createdBy": "importado", "deleted": false}, "recordings/h08": {"date": "2026-11-07", "time": "12:30", "team": "infantil-c", "rival": "CD Mocejón", "camera": "veo3", "side": "L", "field": "", "competition": "", "status": "Grabado", "url": "", "notes": "", "createdAt": "2026-11-23T22:00:00Z", "createdBy": "importado", "deleted": false}, "recordings/h09": {"date": "2026-11-07", "time": "16:00", "team": "juvenil-b", "rival": "La Roda U.D. Miguelitos Ruiz", "camera": "veo3", "side": "L", "field": "", "competition": "", "status": "Grabado", "url": "", "notes": "", "createdAt": "2026-11-23T22:00:00Z", "createdBy": "importado", "deleted": false}, "recordings/h10": {"date": "2026-10-31", "time": "18:30", "team": "juvenil-c", "rival": "CD Guadalajara", "camera": "veo1", "side": "L", "field": "", "competition": "", "status": "Grabado", "url": "", "notes": "", "createdAt": "2026-11-23T22:00:00Z", "createdBy": "importado", "deleted": false}, "recordings/h11": {"date": "2026-11-07", "time": "12:00", "team": "juvenil-c", "rival": "CD Marchamalo", "camera": "veo3", "side": "V", "field": "", "competition": "", "status": "Grabado", "url": "", "notes": "", "createdAt": "2026-11-23T22:00:00Z", "createdBy": "importado", "deleted": false}};
+const LOCAL=typeof window.claude==='undefined';
+function localDB(){const K='veo-cdtoledo-db';let S;try{S=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}
+  if(!S){S=JSON.parse(JSON.stringify(SEED))}const subs=new Set();
+  const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('No se pudo guardar en este navegador')}subs.forEach(f=>f())};
+  addEventListener('storage',e=>{if(e.key===K){try{S=JSON.parse(e.newValue)||{}}catch(x){}subs.forEach(f=>f())}});
+  const sd=p=>({id:p.split('/').pop(),exists:p in S,data:()=>S[p],metadata:{fromCache:false}});
+  const sc=c=>{const docs=Object.keys(S).filter(k=>k.startsWith(c+'/')&&k.split('/').length===2).map(sd);return{docs,size:docs.length,empty:!docs.length,metadata:{fromCache:false}}};
+  const sub=f=>{subs.add(f);setTimeout(f,0);return()=>subs.delete(f)};
+  save();
+  return{_all:()=>S,_replace:o=>{S=o;save()},
+   doc:p=>({get:async()=>sd(p),set:async d=>{S[p]=JSON.parse(JSON.stringify(d));save()},update:async d=>{if(!(p in S))throw{code:'invalid_argument',message:'no existe'};S[p]=Object.assign({},S[p],JSON.parse(JSON.stringify(d)));save()},delete:async()=>{delete S[p];save()},onSnapshot:n=>sub(()=>n(sd(p)))}),
+   collection:c=>({add:async d=>{const id=uidN();S[c+'/'+id]=JSON.parse(JSON.stringify(d));save();return{id}},onSnapshot:n=>sub(()=>n(sc(c)))})}}
+
+/* ---------- INSTALAR APP (PWA) ---------- */
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let deferredPrompt=null;const ib=$('#install');
+if(LOCAL&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(e=>console.warn('SW',e));
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;if(!standalone())ib.hidden=false});
+addEventListener('appinstalled',()=>{deferredPrompt=null;ib.hidden=true;toast('App instalada')});
+if(LOCAL&&isIOS&&!standalone())ib.hidden=false;
+function installHelp(){const ios=isIOS;modal(`<h3>Instalar VEO Control</h3>${ios?`<ol style="padding-left:20px;line-height:1.7"><li>Abre esta página en <b>Safari</b>.</li><li>Pulsa el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba).</li><li>Elige <b>Añadir a pantalla de inicio</b> y pulsa <b>Añadir</b>.</li></ol>`:`<ol style="padding-left:20px;line-height:1.7"><li>Abre esta página en <b>Chrome</b>.</li><li>Pulsa el menú <b>⋮</b>.</li><li>Elige <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>.</li></ol>`}<p class="small muted">Tendrás el icono de VEO Control en el móvil y se abrirá a pantalla completa, también sin conexión.</p><button class="btn" data-close>Entendido</button>`)}
+ib.onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();const r=await deferredPrompt.userChoice.catch(()=>null);deferredPrompt=null;if(r?.outcome!=='accepted')ib.hidden=false;else ib.hidden=true}else installHelp()};
+/* ---------- DATOS ---------- */
+(async()=>{
+  const banner=$('#banner');const timer=setTimeout(()=>{banner.textContent='No se puede conectar con la base de datos todavía. Revisa la conexión; los datos aparecerán en cuanto responda.'},10000);
+  if(LOCAL){db=localDB();isAdmin=true;uid='local'}else{db=await claude.use('db');user=await claude.use('user')}
+  if(!db){clearTimeout(timer);banner.textContent='Inicia sesión en Claude para usar la app: los datos se guardan en la base de datos compartida del club.';return}
+  if(user){try{uid=await user.id();isAdmin=(await user.canEdit())??true;const cw=await user.can('data.write');canWrite=cw!==false}catch(e){}}
+  const done=()=>{if(++S.got>=3){clearTimeout(timer);banner.textContent=!canWrite?'Tienes acceso de solo lectura. Pide al coordinador permiso de Colaborador para registrar.':!S.config?'Aún no hay configuración guardada. Ve a Ajustes para crear cámaras y equipos.':'';if(!isAdmin&&!coach(perfil())&&S.config)pickWho()}};
+  let f1=0,f2=0,f3=0;const err=e=>{clearTimeout(timer);banner.textContent='Error con la base de datos: '+(e?.message||e?.code)};
+  db.doc('config/main').onSnapshot(s=>{S.config=s.exists?s.data():null;if(!s.metadata.fromCache&&!f1++)done();refresh()},err);
+  db.collection('recordings').onSnapshot(s=>{S.recs=s.docs.map(d=>({id:d.id,...d.data()}));if(!s.metadata.fromCache&&!f2++)done();refresh()},err);
+  db.collection('loans').onSnapshot(s=>{S.loans=s.docs.map(d=>({id:d.id,...d.data()}));if(!s.metadata.fromCache&&!f3++)done();refresh()},err);
+})();
+}
+</script>
+</body>
+</html>
